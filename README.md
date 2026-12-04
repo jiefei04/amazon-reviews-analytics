@@ -111,7 +111,7 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 
 ## How to run
 
-**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `01` connect to GCS, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/04_Full_Category_EDA_Validation.ipynb`.
+**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/04_Full_Category_EDA_Validation.ipynb`.
 
 **2. Serving layer** (Snowsight, all files re-runnable)
 
