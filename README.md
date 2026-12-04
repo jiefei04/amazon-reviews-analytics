@@ -150,7 +150,7 @@ Reviews are observational and self-selected, so findings are associations, not c
 | Yuki Wang | ingestion to Cloud Storage, PySpark profiling |
 | Gloria Zhong | Snowflake Bronze, Silver and Gold, SCD2, reconciliation |
 | Xintong Hu | EDA, statistical testing, text analysis, case validation |
-| Jiefei Lan | APP serving layer, Streamlit dashboard, Cloud Run, MCP server, repo |
+| Jiefei Lan | APP serving layer, Streamlit dashboard and Streamlit Cloud deployment, MCP server, repo |
 
 ## Source
 
