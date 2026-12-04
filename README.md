@@ -36,7 +36,6 @@ Challenges and how we handled them: nested JSON (VARIANT columns, flattened in S
 flowchart LR
     HF[Hugging Face<br/>Amazon Reviews 2023<br/>66 JSONL.gz files] --> GCS[(Google Cloud Storage<br/>raw landing)]
     GCS --> DBX[Databricks PySpark<br/>profiling all 33 categories]
-    GCS --> SQLDB[(Cloud SQL MySQL<br/>normalized OLTP slice)]
     GCS -->|external stage| B
     subgraph SF[Snowflake · AMAZON_REVIEWS]
         B[BRONZE<br/>raw JSON, 66 views] --> S[SILVER<br/>typed, deduplicated]
@@ -53,7 +52,6 @@ flowchart LR
 |---|---|
 | Google Cloud Storage | landing zone for the 66 raw files |
 | Databricks (PySpark) | profiling and data-quality counts across all 33 categories, cross-check of Silver |
-| Cloud SQL (MySQL) | normalized operational slice that shows the OLTP to OLAP path |
 | Snowflake | Bronze, Silver, Gold warehouse and the APP serving layer |
 | Streamlit (Community Cloud) | public dashboard for managers, reading the APP schema with a read-only key-pair user |
 | Claude with an MCP server | natural-language exploration through predefined, read-only tools |
