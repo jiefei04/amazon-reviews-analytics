@@ -3,6 +3,8 @@
 **ADSP 31011 Cloud-Native Data Engineering · Autumn 2026 · Final Project**
 Yuki Wang · Gloria Zhong · Xintong Hu · Jiefei Lan
 
+**Live dashboard:** https://amazon-reviews-early-warning.streamlit.app
+
 ## The problem
 
 Brand and product managers on Amazon see an average star rating, and averages hide trouble. A product can sit at 4.2 stars while its latest reviews turn sharply negative. With hundreds of millions of reviews, nobody can read them all.
@@ -43,7 +45,7 @@ flowchart LR
     end
     NB[Analysis notebook<br/>Fisher + BH, TF-IDF] -->|results| A
     G --> NB
-    A --> ST[Streamlit dashboard<br/>Docker on Cloud Run]
+    A --> ST[Streamlit dashboard<br/>Streamlit Community Cloud]
     A --> MCP[MCP server<br/>6 read-only tools] --> CL[Claude]
 ```
 
@@ -53,7 +55,7 @@ flowchart LR
 | Databricks (PySpark) | profiling and data-quality counts across all 33 categories, cross-check of Silver |
 | Cloud SQL (MySQL) | normalized operational slice that shows the OLTP to OLAP path |
 | Snowflake | Bronze, Silver, Gold warehouse and the APP serving layer |
-| Streamlit in Docker on Cloud Run | dashboard for managers |
+| Streamlit (Community Cloud) | public dashboard for managers, reading the APP schema with a read-only key-pair user |
 | Claude with an MCP server | natural-language exploration through predefined, read-only tools |
 
 ### Layers
@@ -109,37 +111,33 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 
 ## How to run
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-```
-
 **1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `01` connect to GCS, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/04_Full_Category_EDA_Validation.ipynb`.
 
-**2. Serving layer**
+**2. Serving layer** (Snowsight, all files re-runnable)
 
-```bash
-# once, by the account owner: sql/app/00_admin_setup.sql
-./scripts/make_keypair.sh                       # public key goes into 00_admin_setup.sql
-cp .env.example .env                            # fill in, never commit
-SNOWFLAKE_ROLE=APP_BUILDER python scripts/load_analysis_results.py
-# then run sql/app/02_build_app_schema.sql and sql/app/03_reconciliation.sql in Snowsight
-```
+1. `sql/app/00_admin_setup.sql` once, as ACCOUNTADMIN. Generate the key pair first with `./scripts/make_keypair.sh` and paste the public key into the file.
+2. `sql/app/01_create_result_tables.sql`, then load `data/local/march_2023_statistical_tests.csv` and `data/local/text_phrase_tfidf.csv` into those tables with Snowsight Load Data (or `scripts/load_analysis_results.py`). Expect 9,993 tests with 16 significant, and 2,818 phrases.
+3. `sql/app/02_build_app_schema.sql`, then `sql/app/03_reconciliation.sql`. All 12 checks should pass.
 
 **3. Dashboard**
 
 ```bash
-DATA_BACKEND=local streamlit run app/streamlit_app.py      # offline, from data/local CSVs
-set -a; source .env; set +a; streamlit run app/streamlit_app.py   # live on Snowflake
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+DATA_BACKEND=local streamlit run app/streamlit_app.py            # offline, aggregate CSVs in data/local
+cp .env.example .env                                             # fill in, never commit
+set -a; source .env; set +a; streamlit run app/streamlit_app.py  # live on Snowflake
 ```
 
-Cloud Run deployment: `docs/deploy_cloud_run.md`.
+Deployed on Streamlit Community Cloud from this repo (`app/streamlit_app.py`, Python 3.13). The Snowflake settings and the private key are stored in the app's Secrets, never in the repo. A Dockerfile and `docs/deploy_cloud_run.md` are included as an alternative Google Cloud Run deployment.
 
-**4. Claude over MCP**: copy `docs/claude_desktop_config.example.json` into Claude Desktop's config with your paths, restart Claude, and ask for example "Which Health and Household products are on the March 2023 warning list, and what do their reviews say?"
+**4. Claude over MCP**
 
-Tools: `get_overview`, `list_early_warning`, `get_product_detail`, `compare_categories`, `get_monthly_trend`, `get_review_phrases`. All are predefined queries on the APP schema through a read-only role.
+Add the server to Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`, template in `docs/claude_desktop_config.example.json`), restart Claude, and ask for example: "Which products should a seller investigate first in March 2023, and what are customers complaining about for the top one?"
 
-No keys, passwords or connection strings are stored in this repo. Secrets live in `.env` and `secrets/` locally and in Secret Manager on Cloud Run.
+Tools: `get_overview`, `list_early_warning`, `get_product_detail`, `compare_categories`, `get_monthly_trend`, `get_review_phrases`. Each is a predefined query on the APP schema through the read-only `TEAM_READER` role, so Claude cannot change data or scan the 502M-row fact table.
+
+No keys, passwords or connection strings are stored in this repo.
 
 ## Limitations
 
