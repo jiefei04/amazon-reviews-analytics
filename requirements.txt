@@ -1,0 +1,6 @@
+streamlit>=1.40
+altair>=5.3
+pandas>=2.2
+snowflake-connector-python[pandas]>=3.12
+cryptography>=42
+mcp[cli]>=1.12,<2

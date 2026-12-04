@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "amazon-reviews-warehouse": {
+      "command": "/ABSOLUTE/PATH/TO/.venv/bin/python",
+      "args": ["/ABSOLUTE/PATH/TO/amazon-reviews-analytics/mcp_server/server.py"],
+      "env": {
+        "DATA_BACKEND": "snowflake",
+        "SNOWFLAKE_ACCOUNT": "<org-account>",
+        "SNOWFLAKE_USER": "APP_SVC",
+        "SNOWFLAKE_ROLE": "TEAM_READER",
+        "SNOWFLAKE_WAREHOUSE": "TEAM_WH",
+        "SNOWFLAKE_DATABASE": "AMAZON_REVIEWS",
+        "SNOWFLAKE_SCHEMA": "APP",
+        "SNOWFLAKE_PRIVATE_KEY_PATH": "/ABSOLUTE/PATH/TO/amazon-reviews-analytics/secrets/rsa_key.p8"
+      }
+    }
+  }
+}
