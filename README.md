@@ -48,13 +48,13 @@ flowchart LR
     A --> MCP[MCP server<br/>6 read-only tools] --> CL[Claude]
 ```
 
-| Tool | Job |
-|---|---|
-| Google Cloud Storage | landing zone for the 66 raw files, loaded with a Cloud Shell script and Storage Transfer Service |
-| Databricks (PySpark) | profiling and data-quality counts across all 33 categories, cross-check of Silver |
-| Snowflake | Bronze, Silver, Gold warehouse and the APP serving layer |
-| Streamlit (Community Cloud) | public dashboard for managers, reading the APP schema with a read-only key-pair user |
-| Claude with an MCP server | natural-language exploration through predefined, read-only tools |
+| Tool | Job | Why this tool |
+|---|---|---|
+| Google Cloud Storage | landing zone for the 66 raw files, loaded with a Cloud Shell script and Storage Transfer Service | 87.77 GiB of compressed files never touch a laptop, and both Databricks and Snowflake read them in place |
+| Databricks (PySpark) | profiling and data-quality counts across all 33 categories, cross-check of Silver | Spark scans all 66 files in parallel straight from Cloud Storage before anything is loaded |
+| Snowflake | Bronze, Silver, Gold warehouse and the APP serving layer | VARIANT columns hold the nested JSON as loaded, SQL handles 502M rows with a resource monitor capping credits, and a zero-copy clone lets us demonstrate SCD2 safely |
+| Streamlit (Community Cloud) | public dashboard for managers, reading the APP schema with a read-only key-pair user | deploys straight from this repo, keeps the key in its Secrets, and needs no server to manage |
+| Claude with an MCP server | natural-language exploration through predefined, read-only tools | managers can ask questions in plain English, while the tools limit Claude to small read-only queries |
 
 Scope note: the source is a static file release with no transactional system behind it, so we did not use the Cloud SQL operational store from our proposal. Silver plays the normalized role: typed review and product tables with keys, from which the Gold star schema is built.
 
@@ -114,7 +114,7 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 **0. Land and profile the raw data**
 
 1. In Google Cloud Shell: `cd ingestion && python cloud_ingest_all.py` prints the plan, and `--execute` streams each file from the McAuley Lab server into `gs://<bucket>/raw/<category>/` with its source URL and SHA-256 in the object metadata. Nothing is copied to a laptop. The remaining 25 categories were moved with Google Storage Transfer Service from the URL list `storage_transfer_remaining_25_categories.tsv`.
-2. In Databricks: `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
+2. In Databricks: store a short-lived GCS read token in the secret scope `amazon-reviews-gcs`, then `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
 
 **1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. A rendered copy with every chart and result is in `docs/05_eda_validation.html` (download and open it in a browser).
 
