@@ -307,13 +307,27 @@ class SnowflakeRepository(Repository):
         self._conn = snowflake.connector.connect(**params)
         return self._conn
 
-    def query(self, sql: str, params: dict | None = None) -> pd.DataFrame:
+    def _run(self, sql: str, params: dict | None) -> pd.DataFrame:
         cur = self._connect().cursor()
         try:
             cur.execute(sql, params or {})
-            df = cur.fetch_pandas_all()
+            return cur.fetch_pandas_all()
         finally:
             cur.close()
+
+    def query(self, sql: str, params: dict | None = None) -> pd.DataFrame:
+        try:
+            df = self._run(sql, params)
+        except Exception as exc:
+            # A Snowflake session expires after a few idle hours. Reconnect once.
+            if "Reauthentication" not in type(exc).__name__ and "expired" not in str(exc).lower():
+                raise
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+            df = self._run(sql, params)
         df = _lower(df)
         for c in df.columns:
             if df[c].dtype == object:
