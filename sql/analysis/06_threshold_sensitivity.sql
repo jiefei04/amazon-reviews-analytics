@@ -1,5 +1,5 @@
 -- Sensitivity of the warning list to the minimum-review threshold
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_19)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_19)
 
 WITH thresholds AS (
     SELECT column1 AS min_reviews

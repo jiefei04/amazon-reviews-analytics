@@ -1,5 +1,5 @@
 -- Reproducible balanced text sample: hash sampling + QUALIFY ROW_NUMBER window
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_24)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_24)
 
 WITH sampled AS (
     SELECT

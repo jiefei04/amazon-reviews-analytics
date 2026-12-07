@@ -1,5 +1,5 @@
 -- Products rising two months in a row: self-join on FACT_PRODUCT_MONTH with DATEADD
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_20)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_20)
 
 SELECT
     cur.category,

@@ -1,5 +1,5 @@
 -- Case validation: recompute Flamingals Feb/Mar counts by variant from Silver
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_18)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_18)
 
 SELECT
     asin,

@@ -1,5 +1,5 @@
 -- Rising products in March 2023 joined to DIM_PRODUCT (descriptive top 50)
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_14)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_14)
 
 SELECT
     m.category,

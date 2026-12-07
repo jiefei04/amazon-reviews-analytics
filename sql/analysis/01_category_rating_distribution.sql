@@ -1,5 +1,5 @@
 -- Rating distribution and low-rating share by category (aggregation over 502M-row fact)
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_9)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_9)
 
 SELECT
     category,

@@ -23,7 +23,7 @@ from core.repository import MIN_REVIEWS, TEXT_SAMPLE_PER_GROUP, get_repository  
 
 st.set_page_config(page_title="Amazon Reviews Early Warning", page_icon="📦", layout="wide")
 
-# Palette (validated reference palette, light mode)
+# Chart colors
 BLUE = "#257de0"     # all reviews / high ratings / volume
 ORANGE = "#f47230"   # low ratings (1-2 stars)
 GRAY = "#8a8a8a"     # baselines and reference lines

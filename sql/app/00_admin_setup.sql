@@ -25,7 +25,7 @@ GRANT USAGE ON SCHEMA AMAZON_REVIEWS.APP TO ROLE TEAM_READER;
 GRANT SELECT ON FUTURE TABLES IN SCHEMA AMAZON_REVIEWS.APP TO ROLE TEAM_READER;
 GRANT SELECT ON FUTURE VIEWS  IN SCHEMA AMAZON_REVIEWS.APP TO ROLE TEAM_READER;
 
--- 4. Service user for Streamlit (Cloud Run) and the MCP server.
+-- 4. Service user for the Streamlit dashboard and the MCP server.
 --    Read-only through TEAM_READER. Key-pair auth only.
 --    Paste the PUBLIC key generated with scripts/make_keypair.sh
 --    (the text between the BEGIN/END lines, without line breaks).

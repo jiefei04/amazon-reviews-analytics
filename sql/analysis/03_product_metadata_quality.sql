@@ -1,5 +1,5 @@
 -- Missing title/store/price and price outliers on current SCD2 product versions
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_12)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_12)
 
 SELECT
     category,

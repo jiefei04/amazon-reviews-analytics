@@ -1,5 +1,5 @@
 -- Verified vs unverified low-rating share by category, Apr 2022 - Mar 2023
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_23)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_23)
 
 SELECT
     category,

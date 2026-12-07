@@ -1,5 +1,5 @@
 -- Silver vs Gold reconciliation: counts, rating sums, low counts, date range
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_8)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_8)
 
 SELECT
     'SILVER' AS data_layer,

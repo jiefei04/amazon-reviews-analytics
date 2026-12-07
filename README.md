@@ -23,7 +23,7 @@ In March 2023, 9,993 products had at least 30 reviews in both February and March
 
 | Source | What | Size | How obtained |
 |---|---|---|---|
-| Amazon Reviews 2023, reviews | ratings, text, timestamps, helpful votes, verified flag | 507,730,787 rows in 33 category files, Jun 1996 to Sep 2023 | JSONL.gz from the UCSD McAuley Lab release on Hugging Face, copied to Cloud Storage |
+| Amazon Reviews 2023, reviews | ratings, text, timestamps, helpful votes, verified flag | 507,730,787 rows in 33 category files, Jun 1996 to Sep 2023 | JSONL.gz from the McAuley Lab public file server, streamed into Cloud Storage from Google Cloud Shell (`ingestion/`) |
 | Amazon Reviews 2023, item metadata | title, store, price, categories, details | 35,003,183 products in 33 files | same |
 
 66 files, 542,733,970 raw JSON rows, 86.6 GB in Snowflake Bronze. This is larger than any team laptop's memory, so every step after download runs in the cloud. The data is released for research. We use it for noncommercial coursework, cite it, and do not redistribute raw reviews. This repo contains only aggregate exports and code.
@@ -34,7 +34,7 @@ Challenges and how we handled them: nested JSON (VARIANT columns, flattened in S
 
 ```mermaid
 flowchart LR
-    HF[Hugging Face<br/>Amazon Reviews 2023<br/>66 JSONL.gz files] --> GCS[(Google Cloud Storage<br/>raw landing)]
+    HF[McAuley Lab file server<br/>Amazon Reviews 2023<br/>66 JSONL.gz files] -->|Cloud Shell, Storage Transfer| GCS[(Google Cloud Storage<br/>raw landing)]
     GCS --> DBX[Databricks PySpark<br/>profiling all 33 categories]
     GCS -->|external stage| B
     subgraph SF[Snowflake · AMAZON_REVIEWS]
@@ -50,11 +50,13 @@ flowchart LR
 
 | Tool | Job |
 |---|---|
-| Google Cloud Storage | landing zone for the 66 raw files |
+| Google Cloud Storage | landing zone for the 66 raw files, loaded with a Cloud Shell script and Storage Transfer Service |
 | Databricks (PySpark) | profiling and data-quality counts across all 33 categories, cross-check of Silver |
 | Snowflake | Bronze, Silver, Gold warehouse and the APP serving layer |
 | Streamlit (Community Cloud) | public dashboard for managers, reading the APP schema with a read-only key-pair user |
 | Claude with an MCP server | natural-language exploration through predefined, read-only tools |
+
+Scope note: the source is a static file release with no transactional system behind it, so we did not use the Cloud SQL operational store from our proposal. Silver plays the normalized role: typed review and product tables with keys, from which the Gold star schema is built.
 
 ### Layers
 
@@ -81,7 +83,7 @@ flowchart LR
 
 ## Proving the numbers
 
-* Bronze: 66 of 66 files loaded with 0 parse errors, file counts match the Hugging Face statistics.
+* Bronze: 66 of 66 files loaded with 0 parse errors, row counts match the Databricks profile of the same files.
 * Silver: 507,730,787 − 5,298,108 duplicates − 13 invalid = 502,432,666. 0 reviews without a product.
 * Gold: 7 of 7 checks pass (fact = Silver, no missing keys, monthly table = fact, one current version per product).
 * App: `sql/app/03_reconciliation.sql` checks every serving table against Gold and stores the result in `APP.RECONCILIATION`, which the dashboard shows.
@@ -109,7 +111,12 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 
 ## How to run
 
-**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/04_Full_Category_EDA_Validation.ipynb`.
+**0. Land and profile the raw data**
+
+1. In Google Cloud Shell: `cd ingestion && python cloud_ingest_all.py` prints the plan, and `--execute` streams each file from the McAuley Lab server into `gs://<bucket>/raw/<category>/` with its source URL and SHA-256 in the object metadata. Nothing is copied to a laptop. The remaining 25 categories were moved with Google Storage Transfer Service from the URL list `storage_transfer_remaining_25_categories.tsv`.
+2. In Databricks: `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
+
+**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. A rendered copy with every chart and result is in `docs/05_eda_validation.html` (download and open it in a browser).
 
 **2. Serving layer** (Snowsight, all files re-runnable)
 
@@ -145,7 +152,7 @@ Reviews are observational and self-selected, so findings are associations, not c
 
 | Member | Owned |
 |---|---|
-| Yuki Wang | ingestion to Cloud Storage, PySpark profiling |
+| Yuki Wang | ingestion to Cloud Storage (`ingestion/`), PySpark profiling in Databricks (`notebooks/00_databricks_profiling.ipynb`) |
 | Gloria Zhong | Snowflake Bronze, Silver and Gold, SCD2, reconciliation |
 | Xintong Hu | EDA, statistical testing, text analysis, case validation |
 | Jiefei Lan | APP serving layer, Streamlit dashboard and Streamlit Cloud deployment, MCP server, repo |

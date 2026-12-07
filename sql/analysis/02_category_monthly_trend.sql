@@ -1,5 +1,5 @@
 -- Category x month volume and low-rating share (time grain)
--- Source: notebooks/04_Full_Category_EDA_Validation.ipynb (dataframe_11)
+-- Source: notebooks/05_eda_validation.ipynb (dataframe_11)
 
 SELECT
     category,
