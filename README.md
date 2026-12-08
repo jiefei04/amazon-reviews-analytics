@@ -19,6 +19,20 @@ Brand and product managers on Amazon see an average star rating, and averages hi
 
 In March 2023, 9,993 products had at least 30 reviews in both February and March. 4,776 of them showed a higher low-rating share, which is far too many to investigate. After a one-sided Fisher exact test with Benjamini–Hochberg correction, **16 products** remain. The clearest is a pair of Flamingals jeans that went from 51% low ratings (18 of 35) to 97% (208 of 214), with reviews about listing photos that did not match, sizing, stretch and returns. Large jumps on small samples, such as a power bank that went from 7% to 54% between January and March, did not pass the test and belong on a watch list. Category baselines range from 6.1% (Kindle Store) to 25.1% (Subscription Boxes), so products should be compared with their own category.
 
+## EDA highlights
+
+Full results, charts and checks: [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf) (rendered copy of `notebooks/05_eda_validation.ipynb`).
+
+| What we profiled | Finding | What we did about it |
+|---|---|---|
+| Shape | 502,432,666 cleaned reviews, 35,003,183 products, 33 categories, reviews from 17 Jun 1996 to 14 Sep 2023 | all 33 categories kept, Unknown excluded |
+| Rating distribution | J-shaped: 65.5% five stars, 12.6% four, 7.0% three, 4.9% two, 10.0% one. 14.91% of reviews are low (1 to 2 stars) | low-rating share as the signal, because the average hides the one-star tail |
+| Category differences | low-rating share from 6.06% (Kindle Store) to 25.07% (Subscription Boxes). Categories range from 16K to 67M reviews | products judged against their own category and history |
+| Volume over time | monthly reviews fall from 5.6M in March 2023 to 0.7M in August, and September is partial | March 2023 as the demo month, thin months not compared |
+| Missing values | 58.20% of products have no price, 2.73% no store, 0.90% no title | price kept out of the warning rule |
+| Outliers | 806,319 products (2.30%) have a zero or negative price. The highest price, 1,099,995, is a real collectible coin. The 20 highest prices match between Silver and Gold, and four extremes were traced back to Bronze | flagged and kept, not used in the rule |
+| Surprise | a jump in low ratings on few reviews looks dramatic but is often noise: 4,776 products rose, only 16 passed the test | Fisher exact test with Benjamini–Hochberg correction and a 30-review minimum |
+
 ## Data sources
 
 | Source | What | Size | How obtained |
@@ -44,8 +58,8 @@ flowchart LR
     end
     NB[Analysis notebook<br/>Fisher + BH, TF-IDF] -->|results| A
     G --> NB
-    A --> ST[Streamlit dashboard<br/>Streamlit Community Cloud]
-    A --> MCP[MCP server<br/>6 read-only tools] --> CL[Claude]
+    A -->|APP_SVC key pair,<br/>read-only role| ST[Streamlit dashboard<br/>Streamlit Community Cloud]
+    A -->|APP_SVC key pair,<br/>read-only role| MCP[MCP server<br/>6 read-only tools] --> CL[Claude Desktop]
 ```
 
 | Tool | Job | Why this tool |
@@ -116,7 +130,7 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 1. In Google Cloud Shell: `cd ingestion && python cloud_ingest_all.py` prints the plan, and `--execute` streams each file from the McAuley Lab server into `gs://<bucket>/raw/<category>/` with its source URL and SHA-256 in the object metadata. Nothing is copied to a laptop. The remaining 25 categories were moved with Google Storage Transfer Service from the URL list `storage_transfer_remaining_25_categories.tsv`.
 2. In Databricks: store a short-lived GCS read token in the secret scope `amazon-reviews-gcs`, then `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
 
-**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. A rendered copy with every chart and result is in `docs/05_eda_validation.html` (download and open it in a browser).
+**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. A rendered copy with every chart and result is in [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf), which opens directly on GitHub.
 
 **2. Serving layer** (Snowsight, all files re-runnable)
 
@@ -134,7 +148,7 @@ cp .env.example .env                                             # fill in, neve
 set -a; source .env; set +a; streamlit run app/streamlit_app.py  # live on Snowflake
 ```
 
-Deployed on Streamlit Community Cloud from this repo (`app/streamlit_app.py`, Python 3.13). The Snowflake settings and the private key are stored in the app's Secrets, never in the repo. A Dockerfile and `docs/deploy_cloud_run.md` are included as an alternative Google Cloud Run deployment.
+Deployed on Streamlit Community Cloud from this repo (`app/streamlit_app.py`, Python 3.13). The Snowflake settings and the private key are stored in the app's Secrets, never in the repo.
 
 **4. Claude over MCP**
 
@@ -156,6 +170,8 @@ Reviews are observational and self-selected, so findings are associations, not c
 | Gloria Zhong | Snowflake Bronze, Silver and Gold, SCD2, reconciliation |
 | Xintong Hu | EDA, statistical testing, text analysis, case validation |
 | Jiefei Lan | APP serving layer, Streamlit dashboard and Streamlit Cloud deployment, MCP server, repo |
+
+Jiefei maintained the repo as integrator, so some teammates' notebooks and scripts were committed from her account. The table above shows who built each part.
 
 ## Source
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generate a key pair for the APP_SVC Snowflake service user.
-# The private key stays on your machine (and in Secret Manager for Cloud Run).
+# The private key stays on your machine and in the Streamlit app Secrets. Never commit it.
 # Only the PUBLIC key is pasted into sql/app/00_admin_setup.sql.
 set -euo pipefail
 mkdir -p secrets

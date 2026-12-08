@@ -1,7 +1,0 @@
-.env
-secrets/
-.git/
-__pycache__/
-notebooks/
-docs/
-*.p8
