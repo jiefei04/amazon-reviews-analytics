@@ -118,7 +118,7 @@ Analysis queries are in `sql/analysis/` (taken from the notebook) and the servin
 | `03_product_metadata_quality.sql` | missing values and price outliers on current SCD2 rows |
 | `04_march_2023_rising_with_product.sql` | rising products joined to the product dimension |
 | `05_consecutive_rising_self_join.sql` | two months rising in a row, self-join with `DATEADD` |
-| `06_threshold_sensitivity.sql` | how the list changes with the minimum reviews per month: 19,567 / 9,993 / 4,100 / 1,038 eligible comparisons at 20 / 30 / 50 / 100 |
+| `06_threshold_sensitivity.sql` | how the list changes with the minimum reviews per month: 19,567 / 9,993 / 4,100 / 1,038 eligible comparisons at 20 / 30 / 50 / 100 (output in `docs/05_eda_validation.pdf`) |
 | `07_verified_vs_unverified.sql` | verified purchase association by category |
 | `08_text_sample_hash_qualify.sql` | reproducible balanced sample with `HASH` and `QUALIFY ROW_NUMBER()` |
 | `09_silver_gold_reconciliation.sql` | Silver vs Gold totals |
@@ -161,7 +161,7 @@ Deployed on Streamlit Community Cloud from this repo (`app/streamlit_app.py`, Py
 
 Add the server to Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`, template in `docs/claude_desktop_config.example.json`), restart Claude, and ask for example: "Which products should a seller investigate first in March 2023, and what are customers complaining about for the top one?"
 
-Tools: `get_overview`, `list_early_warning`, `get_product_detail`, `compare_categories`, `get_monthly_trend`, `get_review_phrases`. Each is a predefined query on the APP schema through the read-only `TEAM_READER` role, so Claude cannot change data or scan the 502M-row fact table.
+Tools: `get_overview`, `list_early_warning`, `get_product_detail`, `compare_categories`, `get_monthly_trend`, `get_review_phrases`. Each is a predefined query on the APP schema, run as `APP_SVC` with the read-only `TEAM_READER` role. The role means Claude cannot change data, and because the six tools only query small APP tables and accept no free SQL, Claude never scans the 502M-row fact table.
 
 No keys, passwords or connection strings are stored in this repo.
 
