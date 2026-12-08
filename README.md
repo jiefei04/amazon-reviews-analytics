@@ -17,7 +17,7 @@ Brand and product managers on Amazon see an average star rating, and averages hi
 
 ## Answer in one paragraph
 
-In March 2023, 9,993 products had at least 30 reviews in both February and March. 4,776 of them showed a higher low-rating share, which is far too many to investigate. After a one-sided Fisher exact test with Benjamini–Hochberg correction, **16 products** remain. The clearest is a pair of Flamingals jeans that went from 51% low ratings (18 of 35) to 97% (208 of 214), with reviews about listing photos that did not match, sizing, stretch and returns. Large jumps on small samples, such as a power bank that went from 7% to 54% between January and March, did not pass the test and belong on a watch list. Category baselines range from 6.1% (Kindle Store) to 25.1% (Subscription Boxes), so products should be compared with their own category.
+In March 2023, 9,993 products had at least 30 reviews in both February and March. 4,776 of them showed a higher low-rating share, which is far too many to investigate. After a one-sided Fisher exact test with Benjamini–Hochberg correction, **16 products** remain. The clearest is a pair of Flamingals jeans that went from 51% low ratings (18 of 35) to 97% (208 of 214), with reviews about listing photos that did not match, sizing, stretch and returns. Slow, multi-month rises are not caught by a one-month test: a power bank climbed from 7% low ratings in January to 48% in February and 54% in March, but its February to March step did not pass, so it belongs on a watch list. Category baselines range from 6.1% (Kindle Store) to 25.1% (Subscription Boxes), so products should be compared with their own category.
 
 ## EDA highlights
 
@@ -31,6 +31,8 @@ Full results, charts and checks: [`docs/05_eda_validation.pdf`](docs/05_eda_vali
 | Volume over time | monthly reviews fall from 5.6M in March 2023 to 0.7M in August, and September is partial | March 2023 as the demo month, thin months not compared |
 | Missing values | 58.20% of products have no price, 2.73% no store, 0.90% no title | price kept out of the warning rule |
 | Outliers | 806,319 products (2.30%) have a zero or negative price. The highest price, 1,099,995, is a real collectible coin. The 20 highest prices match between Silver and Gold, and four extremes were traced back to Bronze | flagged and kept, not used in the rule |
+| Review text (Cell Phones and Accessories, Apr 2022 to Mar 2023, 3,000 low vs 3,000 high ratings) | "not work" appears in 7.5% of low-rating and 0.9% of high-rating reviews. Low ratings also mention fit and charging | text read next to each flag, not used as proof of cause |
+| Verified purchases (all 33 categories, Apr 2022 to Mar 2023) | low-rating share 19.9% for verified vs 10.9% for unverified, same direction in 26 of 33 categories | reported as an association only |
 | Surprise | a jump in low ratings on few reviews looks dramatic but is often noise: 4,776 products rose, only 16 passed the test | Fisher exact test with Benjamini–Hochberg correction and a 30-review minimum |
 
 ## Data sources
@@ -40,7 +42,7 @@ Full results, charts and checks: [`docs/05_eda_validation.pdf`](docs/05_eda_vali
 | Amazon Reviews 2023, reviews | ratings, text, timestamps, helpful votes, verified flag | 507,730,787 rows in 33 category files, Jun 1996 to Sep 2023 | JSONL.gz from the McAuley Lab public file server, streamed into Cloud Storage from Google Cloud Shell (`ingestion/`) |
 | Amazon Reviews 2023, item metadata | title, store, price, categories, details | 35,003,183 products in 33 files | same |
 
-66 files, 542,733,970 raw JSON rows, 86.6 GB in Snowflake Bronze. This is larger than any team laptop's memory, so every step after download runs in the cloud. The data is released for research. We use it for noncommercial coursework, cite it, and do not redistribute raw reviews. This repo contains only aggregate exports and code.
+66 files, 542,733,970 raw JSON rows, 86.6 GB in Snowflake Bronze. This is larger than any team laptop's memory, so every step after download runs in the cloud. The data is released for research. The separate Unknown category file is excluded. We use it for noncommercial coursework, cite it, and do not redistribute raw reviews. This repo contains only aggregate exports and code.
 
 Challenges and how we handled them: nested JSON (VARIANT columns, flattened in Silver), no review ID in the source (SHA-256 of the full record), 5,298,108 exact duplicates and 13 invalid ratings (removed and counted), category sizes from 16K to 67M reviews (minimum-review thresholds and per-category baselines), 58% of products without a price (price kept out of the warning rule), metadata that is a single snapshot (SCD2 implemented, change history demonstrated with labeled simulated changes), and a sharp drop in review volume after April 2023 (March 2023 used as the demonstration month, September 2023 excluded as partial).
 
@@ -70,7 +72,7 @@ flowchart LR
 | Streamlit (Community Cloud) | public dashboard for managers, reading the APP schema with a read-only key-pair user | deploys straight from this repo, keeps the key in its Secrets, and needs no server to manage |
 | Claude with an MCP server | natural-language exploration through predefined, read-only tools | managers can ask questions in plain English, while the tools limit Claude to small read-only queries |
 
-Scope note: the source is a static file release with no transactional system behind it, so we did not use the Cloud SQL operational store from our proposal. Silver plays the normalized role: typed review and product tables with keys, from which the Gold star schema is built.
+Scope note on Cloud SQL: the course pattern is OLTP (Cloud SQL) to OLAP. Our source is a static file release with no live transactions behind it, so a Cloud SQL copy would only move the same files through an extra database. We dropped it from our proposal. Bronze keeps the raw records, Silver plays the normalized role (typed review and product tables with keys), and Gold is the OLAP model.
 
 ### Layers
 
@@ -116,11 +118,12 @@ Analysis queries are in `sql/analysis/` (taken from the notebook) and the servin
 | `03_product_metadata_quality.sql` | missing values and price outliers on current SCD2 rows |
 | `04_march_2023_rising_with_product.sql` | rising products joined to the product dimension |
 | `05_consecutive_rising_self_join.sql` | two months rising in a row, self-join with `DATEADD` |
-| `06_threshold_sensitivity.sql` | how the list changes at 20, 30, 50 and 100 reviews |
+| `06_threshold_sensitivity.sql` | how the list changes with the minimum reviews per month: 19,567 / 9,993 / 4,100 / 1,038 eligible comparisons at 20 / 30 / 50 / 100 |
 | `07_verified_vs_unverified.sql` | verified purchase association by category |
 | `08_text_sample_hash_qualify.sql` | reproducible balanced sample with `HASH` and `QUALIFY ROW_NUMBER()` |
 | `09_silver_gold_reconciliation.sql` | Silver vs Gold totals |
 | `10_case_check_from_silver.sql` | case recomputed by variant from Silver |
+| `11_scd2_point_in_time_join.sql` | each review matched to the product version valid when it was written (`valid_from` / `valid_to`) |
 | `sql/app/02_build_app_schema.sql` | one scan of the fact table joined to `DIM_DATE` and `DIM_CATEGORY`, then all serving tables |
 
 Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONTH_STATUS`. Every dashboard and Claude request then reads tables of a few thousand rows on an X-Small warehouse with a credit cap, so a click costs almost nothing.
@@ -133,6 +136,8 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 2. In Databricks: store a short-lived GCS read token in the secret scope `amazon-reviews-gcs`, then `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
 
 **1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. A rendered copy with every chart and result is in [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf), which opens directly on GitHub.
+
+**Access setup.** Notebooks 01 to 04 run as `ACCOUNTADMIN` on `COMPUTE_WH`. After 04, run `sql/setup/00_team_access.sql` once, which creates `TEAM_WH`, the read-only `TEAM_READER` role and its grants on Silver and Gold. Notebook 05 and the serving layer then run on `TEAM_WH`.
 
 **2. Serving layer** (Snowsight, all files re-runnable)
 
