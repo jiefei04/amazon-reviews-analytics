@@ -76,7 +76,7 @@ Scope note: the source is a static file release with no transactional system beh
 
 | Layer | Schema | What happens | Rows |
 |---|---|---|---|
-| Bronze | `RAW`, `BRONZE` | raw JSON loaded as is, one view per file | 542,733,970 |
+| Bronze | `RAW`, `BRONZE` | raw JSON loaded as is, one view per file | 542,733,970 (507,730,787 reviews + 35,003,183 product records) |
 | Silver | `SILVER` | ratings 1 to 5 only, SHA-256 review ID, exact duplicates removed, timestamps to UTC dates, prices parsed | 502,432,666 reviews · 35,003,183 products |
 | Gold | `GOLD` | star schema, SCD2 product dimension, product × month metric table | 502,432,666 facts · 186,146,784 product-months |
 | App | `APP` | small aggregates the dashboard and Claude read, reconciled against Gold | thousands of rows each |
@@ -103,6 +103,8 @@ Scope note: the source is a static file release with no transactional system beh
 * App: `sql/app/03_reconciliation.sql` checks every serving table against Gold and stores the result in `APP.RECONCILIATION`, which the dashboard shows.
 * Cases: Flamingals and the power bank were recomputed from Silver review rows and match Gold.
 
+Where to see each check: the Snowflake notebooks are committed without cell outputs, so the checks are written as SQL that anyone can re-run. Bronze file and parse-error counts are step 6 of `02_bronze_load`, the Silver and Databricks cross-check is step 6 of `03_silver_clean`, the 7 Gold checks are step 14 of `04_gold_model`, and the 12 App checks are `sql/app/03_reconciliation.sql`, also shown live on the dashboard page *Data quality and reconciliation*. Silver vs Gold totals, with their outputs, are in `docs/05_eda_validation.pdf`. The Databricks notebook keeps its outputs.
+
 ## Queries
 
 Analysis queries are in `sql/analysis/` (taken from the notebook) and the serving layer is in `sql/app/`:
@@ -127,7 +129,7 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 
 **0. Land and profile the raw data**
 
-1. In Google Cloud Shell: `cd ingestion && python cloud_ingest_all.py` prints the plan, and `--execute` streams each file from the McAuley Lab server into `gs://<bucket>/raw/<category>/` with its source URL and SHA-256 in the object metadata. Nothing is copied to a laptop. The remaining 25 categories were moved with Google Storage Transfer Service from the URL list `storage_transfer_remaining_25_categories.tsv`.
+1. In Google Cloud Shell: `cd ingestion && python cloud_ingest_all.py --bucket <your-bucket>` prints the plan, and `--execute` streams each file from the McAuley Lab server into `gs://<bucket>/raw/<category>/` with its source URL and SHA-256 in the object metadata. Nothing is copied to a laptop. The remaining 25 categories were moved with Google Storage Transfer Service from the URL list `storage_transfer_remaining_25_categories.tsv`.
 2. In Databricks: store a short-lived GCS read token in the secret scope `amazon-reviews-gcs`, then `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
 
 **1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. A rendered copy with every chart and result is in [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf), which opens directly on GitHub.

@@ -3,7 +3,7 @@ No local raw-data copy; successful objects have source/hash metadata.
 """
 import concurrent.futures
 import argparse,hashlib,json,os,pathlib,subprocess,time,urllib.request,uuid
-p=argparse.ArgumentParser();p.add_argument('--manifest',default='amazon_2023_categories.json');p.add_argument('--bucket',default='yukiw2-amazon-reviews-2026-raw');p.add_argument('--execute',action='store_true');p.add_argument('--include-unknown',action='store_true');p.add_argument('--categories',nargs='*');p.add_argument('--workers',type=int,default=4);a=p.parse_args();assert 1<=a.workers<=4
+p=argparse.ArgumentParser();p.add_argument('--manifest',default='amazon_2023_categories.json');p.add_argument('--bucket',default=os.environ.get('GCS_BUCKET'),help='target bucket, or set GCS_BUCKET');p.add_argument('--execute',action='store_true');p.add_argument('--include-unknown',action='store_true');p.add_argument('--categories',nargs='*');p.add_argument('--workers',type=int,default=4);a=p.parse_args();assert 1<=a.workers<=4;assert a.bucket,'Pass --bucket or set GCS_BUCKET'
 manifest=json.loads(pathlib.Path(a.manifest).read_text())
 items=[r for r in manifest['categories'] if (a.include_unknown or r['category']!='Unknown') and (not a.categories or r['category'] in a.categories)]
 assert items
