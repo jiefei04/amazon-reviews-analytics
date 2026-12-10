@@ -21,7 +21,7 @@ In March 2023, 9,993 products had at least 30 reviews in both February and March
 
 ## Does the warning hold up across months?
 
-March 2023 was our demo month, so we re-ran the same rule on every month from April 2022 to March 2023 with `scripts/backtest_warning.py`: at least 30 reviews in the month and the month before, a one-sided Fisher exact test on each comparison, and Benjamini–Hochberg correction within the month. The script reproduces the March 2023 analysis exactly (9,993 comparisons, 16 flags). Then we looked at the month after each flag, counting only products with at least 30 reviews in that next month.
+March 2023 was our demo month, so we re-ran the same rule on every month from April 2022 to March 2023 with `scripts/backtest_warning.py`: at least 30 reviews in the month and the month before, a one-sided Fisher exact test on each comparison, and Benjamini–Hochberg correction within the month. The script reproduces the March 2023 analysis exactly (9,993 comparisons, 16 flags). Then we looked at the month after each flag, counting only products with at least 30 reviews in that next month. That leaves 134 of the 157 flags. The 23 left out include 8 of the 16 March 2023 flags, because April 2023 has far fewer reviews.
 
 | Test month | Eligible | Rising | Flagged | Flagged, next month above pre-flag level | Rising but not flagged, next month above pre-flag level |
 |---|---|---|---|---|---|
@@ -42,8 +42,8 @@ March 2023 was our demo month, so we re-ran the same rule on every month from Ap
 What this shows:
 
 * The rule is selective in every month. Roughly half of eligible products rise each month (4,440 to 6,561), and the test keeps 3 to 51 of them, 157 in total.
-* Flags persist. 96.3% of flagged products were still above their pre-flag low-rating share a month later, against 68.9% of products that rose without being flagged. The test separates lasting problems from noise.
-* Flags do not predict a further climb. 38.1% of flagged products got worse again the next month, about the same as the 37.3% of unflagged risers. A flag means the product has moved to a higher level and stays there, so the seller should act on it rather than wait for it to fade.
+* Flags tend to persist. 96.3% of flagged products were still above their pre-flag low-rating share a month later, against 68.9% of products that rose without being flagged. Part of this gap comes from jump size: flagged products rose by about 25 percentage points on average, and smaller rises fall back more easily.
+* Flags do not predict a further climb. 38.1% of flagged products had a next-month low-rating share at least as high as in the flag month, about the same as the 37.3% of unflagged risers. A flag points to a product that has moved to a higher level, so the seller should look at it rather than wait for it to fade.
 * February 2023 stands out with 51 flags, more than three times any other month. We have not explained this spike yet, so it deserves a closer look before its flags are read as a real wave of problems.
 
 Results: `data/local/backtest_monthly.csv` (one row per month) and `data/local/backtest_flags.csv` (all 157 flagged product-months).
@@ -164,7 +164,7 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 1. In Google Cloud Shell: `cd ingestion && python cloud_ingest_all.py --bucket <your-bucket>` prints the plan, and `--execute` streams each file from the McAuley Lab server into `gs://<bucket>/raw/<category>/` with its source URL and SHA-256 in the object metadata. Nothing is copied to a laptop. The remaining 25 categories were moved with Google Storage Transfer Service from the URL list `storage_transfer_remaining_25_categories.tsv`.
 2. In Databricks: store a short-lived GCS read token in the secret scope `amazon-reviews-gcs`, then `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
 
-**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. The twelve-month back-test is `scripts/backtest_warning.py`, which reads `GOLD.FACT_PRODUCT_MONTH` with the read-only role and writes two CSVs to `data/local/`. A rendered copy with every chart and result is in [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf), which opens directly on GitHub.
+**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. The twelve-month back-test is `scripts/backtest_warning.py`, which reads `GOLD.FACT_PRODUCT_MONTH` with the read-only role and writes two CSVs to `data/local/`. It takes Snowflake credentials from the environment variables in `.env.example`, and falls back to the Claude Desktop MCP config only if they are not set. A rendered copy with every chart and result is in [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf), which opens directly on GitHub.
 
 **Access setup.** Notebooks 01 to 04 run as `ACCOUNTADMIN` on `COMPUTE_WH`. After 04, run `sql/setup/00_team_access.sql` once, which creates `TEAM_WH`, the read-only `TEAM_READER` role and its grants on Silver and Gold. Notebook 05 and the serving layer then run on `TEAM_WH`.
 
@@ -196,7 +196,7 @@ No keys, passwords or connection strings are stored in this repo.
 
 ## Limitations
 
-Reviews are observational and self-selected, so findings are associations, not causes, and do not represent all customers. A flag is a lead for investigation, not a confirmed defect. Review volume is not sales. Prices and titles come from one metadata snapshot. Some reviews were edited after posting. Fisher tests assume independent reviews, and dependence can affect false-discovery control. Text phrase shares use 3,000 sampled reviews per group and are not complaint prevalence.
+Reviews are observational and self-selected, so findings are associations, not causes, and do not represent all customers. A flag is a lead for investigation, not a confirmed defect. Review volume is not sales. Prices and titles come from one metadata snapshot. Some reviews were edited after posting. Fisher tests assume independent reviews, and dependence can affect false-discovery control. Text phrase shares use 3,000 sampled reviews per group and are not complaint prevalence. The twelve-month back-test only follows flags whose next month has at least 30 reviews (134 of 157). Products whose reviews dropped after a flag, because the problem faded or sales fell, are left out, so the 96.3% persistence figure may be optimistic.
 
 ## Team
 
