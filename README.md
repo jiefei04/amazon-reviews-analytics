@@ -19,6 +19,35 @@ Brand and product managers on Amazon see an average star rating, and averages hi
 
 In March 2023, 9,993 products had at least 30 reviews in both February and March. 4,776 of them showed a higher low-rating share, which is far too many to investigate. After a one-sided Fisher exact test with Benjamini–Hochberg correction, **16 products** remain. The clearest is a pair of Flamingals jeans that went from 51% low ratings (18 of 35) to 97% (208 of 214), with reviews about listing photos that did not match, sizing, stretch and returns. Slow, multi-month rises are not caught by a one-month test: a power bank climbed from 7% low ratings in January to 48% in February and 54% in March, but its February to March step did not pass, so it belongs on a watch list. Category baselines range from 6.1% (Kindle Store) to 25.1% (Subscription Boxes), so products should be compared with their own category.
 
+## Does the warning hold up across months?
+
+March 2023 was our demo month, so we re-ran the same rule on every month from April 2022 to March 2023 with `scripts/backtest_warning.py`: at least 30 reviews in the month and the month before, a one-sided Fisher exact test on each comparison, and Benjamini–Hochberg correction within the month. The script reproduces the March 2023 analysis exactly (9,993 comparisons, 16 flags). Then we looked at the month after each flag, counting only products with at least 30 reviews in that next month.
+
+| Test month | Eligible | Rising | Flagged | Flagged, next month above pre-flag level | Rising but not flagged, next month above pre-flag level |
+|---|---|---|---|---|---|
+| Apr 2022 | 9,636 | 4,666 | 4 | 3 of 3 | 68.8% |
+| May 2022 | 9,800 | 5,052 | 12 | 9 of 9 | 70.1% |
+| Jun 2022 | 10,144 | 5,108 | 3 | 3 of 3 | 68.7% |
+| Jul 2022 | 11,491 | 5,774 | 7 | 7 of 7 | 68.8% |
+| Aug 2022 | 13,207 | 6,561 | 9 | 8 of 8 | 68.4% |
+| Sep 2022 | 11,375 | 5,794 | 7 | 7 of 7 | 67.2% |
+| Oct 2022 | 9,937 | 4,924 | 10 | 8 of 9 | 65.4% |
+| Nov 2022 | 9,370 | 4,515 | 9 | 8 of 9 | 58.9% |
+| Dec 2022 | 10,097 | 4,440 | 13 | 7 of 7 | 62.8% |
+| Jan 2023 | 12,509 | 5,850 | 16 | 14 of 16 | 79.0% |
+| Feb 2023 | 10,444 | 6,537 | 51 | 47 of 48 | 73.9% |
+| Mar 2023 | 9,993 | 4,776 | 16 | 8 of 8 | 73.8% |
+| **All 12 months** | **128,003** | **63,997** | **157** | **129 of 134 (96.3%)** | **68.9%** |
+
+What this shows:
+
+* The rule is selective in every month. Roughly half of eligible products rise each month (4,440 to 6,561), and the test keeps 3 to 51 of them, 157 in total.
+* Flags persist. 96.3% of flagged products were still above their pre-flag low-rating share a month later, against 68.9% of products that rose without being flagged. The test separates lasting problems from noise.
+* Flags do not predict a further climb. 38.1% of flagged products got worse again the next month, about the same as the 37.3% of unflagged risers. A flag means the product has moved to a higher level and stays there, so the seller should act on it rather than wait for it to fade.
+* February 2023 stands out with 51 flags, more than three times any other month. We have not explained this spike yet, so it deserves a closer look before its flags are read as a real wave of problems.
+
+Results: `data/local/backtest_monthly.csv` (one row per month) and `data/local/backtest_flags.csv` (all 157 flagged product-months).
+
 ## EDA highlights
 
 Full results, charts and checks: [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf) (rendered copy of `notebooks/05_eda_validation.ipynb`).
@@ -72,7 +101,7 @@ flowchart LR
 | Streamlit (Community Cloud) | public dashboard for managers, reading the APP schema with a read-only key-pair user | deploys straight from this repo, keeps the key in its Secrets, and needs no server to manage |
 | Claude with an MCP server | natural-language exploration through predefined, read-only tools | managers can ask questions in plain English, while the tools limit Claude to small read-only queries |
 
-Scope note on Cloud SQL: the course pattern is OLTP (Cloud SQL) to OLAP. Our source is a static file release with no live transactions behind it, so a Cloud SQL copy would only move the same files through an extra database. We dropped it from our proposal. Bronze keeps the raw records, Silver plays the normalized role (typed review and product tables with keys), and Gold is the OLAP model.
+**Design choice: direct file-to-warehouse loading.** The course pattern runs from an operational store (Cloud SQL) to the warehouse. Our source is a static historical file release, so we load it directly from Cloud Storage into Snowflake instead of adding a separate Cloud SQL store, a change from our proposal. Bronze preserves the source records, Silver cleans the data and separates reviews and products, and Gold provides the dimensional model. This keeps the batch pipeline simple, and it means the project does not demonstrate a separate OLTP-to-OLAP migration.
 
 ### Layers
 
@@ -111,20 +140,20 @@ Where to see each check: the Snowflake notebooks are committed without cell outp
 
 Analysis queries are in `sql/analysis/` (taken from the notebook) and the serving layer is in `sql/app/`:
 
-| File | What it shows |
-|---|---|
-| `01_category_rating_distribution.sql` | star distribution and low-rating share for 33 categories over 502M rows |
-| `02_category_monthly_trend.sql` | category × month time grain |
-| `03_product_metadata_quality.sql` | missing values and price outliers on current SCD2 rows |
-| `04_march_2023_rising_with_product.sql` | rising products joined to the product dimension |
-| `05_consecutive_rising_self_join.sql` | two months rising in a row, self-join with `DATEADD` |
-| `06_threshold_sensitivity.sql` | how the list changes with the minimum reviews per month: 19,567 / 9,993 / 4,100 / 1,038 eligible comparisons at 20 / 30 / 50 / 100 (output in `docs/05_eda_validation.pdf`) |
-| `07_verified_vs_unverified.sql` | verified purchase association by category |
-| `08_text_sample_hash_qualify.sql` | reproducible balanced sample with `HASH` and `QUALIFY ROW_NUMBER()` |
-| `09_silver_gold_reconciliation.sql` | Silver vs Gold totals |
-| `10_case_check_from_silver.sql` | case recomputed by variant from Silver |
-| `11_scd2_point_in_time_join.sql` | each review matched to the product version valid when it was written (`valid_from` / `valid_to`) |
-| `sql/app/02_build_app_schema.sql` | one scan of the fact table joined to `DIM_DATE` and `DIM_CATEGORY`, then all serving tables |
+| File | Question it answers | Joins | Window and grouping | Aggregates |
+|---|---|---|---|---|
+| `01_category_rating_distribution.sql` | how ratings spread in each category, over all 502M reviews | none, `FACT_REVIEWS` only | `GROUP BY category` | `COUNT`, `COUNT_IF` per star, low-rating share |
+| `02_category_monthly_trend.sql` | category volume and low-rating share by month | none | `DATE_TRUNC('MONTH')`, `GROUP BY` category and month | `COUNT`, `COUNT_IF(is_low)` |
+| `03_product_metadata_quality.sql` | missing fields and price outliers | none, current SCD2 rows of `DIM_PRODUCT` | `GROUP BY category` | `COUNT_IF` for missing title, store, price and non-positive price, `MIN` and `MAX` price |
+| `04_march_2023_rising_with_product.sql` | which products rose in March 2023, with their names | `FACT_PRODUCT_MONTH` to `DIM_PRODUCT` on `product_sk` | filter to March 2023 | share change and z-score from Gold |
+| `05_consecutive_rising_self_join.sql` | which products rose two months in a row | self-join of `FACT_PRODUCT_MONTH` to the previous month | `DATEADD('MONTH', -1)` | January, February and March shares |
+| `06_threshold_sensitivity.sql` | how the list shrinks as the review minimum rises: 19,567 / 9,993 / 4,100 / 1,038 eligible at 20 / 30 / 50 / 100 (output in `docs/05_eda_validation.pdf`) | `FACT_PRODUCT_MONTH` to a threshold list | `GROUP BY` threshold | `COUNT_IF` eligible and rising |
+| `07_verified_vs_unverified.sql` | low-rating share for verified and unverified buyers | none | April 2022 to March 2023, `GROUP BY` category and status | `COUNT`, `COUNT_IF`, `AVG(rating)` |
+| `08_text_sample_hash_qualify.sql` | a reproducible balanced sample of review text | none | `QUALIFY ROW_NUMBER() OVER (PARTITION BY rating_group ORDER BY HASH(review_id, 2026))` | 3,000 rows per group |
+| `09_silver_gold_reconciliation.sql` | do Silver and Gold hold the same reviews | `UNION ALL` of the two layers | whole tables | `COUNT`, `SUM(rating)`, `COUNT_IF(is_low)`, min and max date |
+| `10_case_check_from_silver.sql` | does the jeans case hold when recomputed from review rows | none, Silver only | February vs March 2023, `GROUP BY` ASIN variant | `COUNT_IF` by month |
+| `11_scd2_point_in_time_join.sql` | which product version was valid when each review was written | `FACT_REVIEWS` to the SCD2 dimension on `valid_from` / `valid_to` | ordered by review time | none |
+| `sql/app/02_build_app_schema.sql` | all serving tables, from one scan of the fact table | star join `FACT_REVIEWS` to `DIM_DATE` and `DIM_CATEGORY`, watchlist to `DIM_PRODUCT` | `GROUP BY` category and month, `QUALIFY ROW_NUMBER()` for review samples | `COUNT`, `COUNT_IF`, shares |
 
 Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONTH_STATUS`. Every dashboard and Claude request then reads tables of a few thousand rows on an X-Small warehouse with a credit cap, so a click costs almost nothing.
 
@@ -135,7 +164,7 @@ Performance: the 502M-row fact table is scanned once to build `APP.CATEGORY_MONT
 1. In Google Cloud Shell: `cd ingestion && python cloud_ingest_all.py --bucket <your-bucket>` prints the plan, and `--execute` streams each file from the McAuley Lab server into `gs://<bucket>/raw/<category>/` with its source URL and SHA-256 in the object metadata. Nothing is copied to a laptop. The remaining 25 categories were moved with Google Storage Transfer Service from the URL list `storage_transfer_remaining_25_categories.tsv`.
 2. In Databricks: store a short-lived GCS read token in the secret scope `amazon-reviews-gcs`, then `notebooks/00_databricks_profiling.ipynb` profiles all 33 categories with PySpark straight from Cloud Storage (507,730,787 review rows, 35,003,183 product rows, 0 parse errors).
 
-**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. A rendered copy with every chart and result is in [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf), which opens directly on GitHub.
+**1. Pipeline** (Snowflake notebooks, run in order, all re-runnable): `notebooks/01_connect_gcs`, `02_bronze_load`, `02b_bronze_views`, `03_silver_clean`, `04_gold_model`. Then the analysis notebook `notebooks/05_eda_validation.ipynb`. The twelve-month back-test is `scripts/backtest_warning.py`, which reads `GOLD.FACT_PRODUCT_MONTH` with the read-only role and writes two CSVs to `data/local/`. A rendered copy with every chart and result is in [`docs/05_eda_validation.pdf`](docs/05_eda_validation.pdf), which opens directly on GitHub.
 
 **Access setup.** Notebooks 01 to 04 run as `ACCOUNTADMIN` on `COMPUTE_WH`. After 04, run `sql/setup/00_team_access.sql` once, which creates `TEAM_WH`, the read-only `TEAM_READER` role and its grants on Silver and Gold. Notebook 05 and the serving layer then run on `TEAM_WH`.
 
